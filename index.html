@@ -50,6 +50,7 @@
     .btn-primary { width: 100%; padding: 12px; background: #4F46E5; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; }
     .btn-sm { padding: 6px 10px; border-radius: 8px; border: 1px solid #D1D5DB; background: #fff; font-size: 12px; font-weight: 600; color: #374151; cursor: pointer; }
     .btn-sm.active { background: #4F46E5; color: #fff; border-color: #4F46E5; }
+    .hidden { display: none !important; }
 
     /* 필터 버튼 그룹 */
     .pill-group { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -76,19 +77,22 @@
 
     /* 테이블 */
     .table-wrap { max-height: 56vh; overflow: auto; border: 1px solid #E5E7EB; border-radius: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 420px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; min-width: 480px; }
     thead th { position: sticky; top: 0; background: #F9FAFB; color: #374151; font-weight: 700; padding: 9px 6px; border-bottom: 1px solid #E5E7EB; text-align: left; }
     tbody td { padding: 9px 6px; border-bottom: 1px solid #F3F4F6; vertical-align: middle; }
     tbody tr { cursor: pointer; }
     tbody tr:hover { background: #F9FAFB; }
     .td-right { text-align: right; font-weight: 700; white-space: nowrap; }
 
-    /* 설정 카테고리 태그 */
-    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .tag { background: #F3F4F6; color: #1F2937; padding: 6px 10px; border-radius: 20px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
-    .tag button { background: none; border: none; color: #9CA3AF; font-size: 13px; cursor: pointer; line-height: 1; }
+    /* 설정 카테고리 (대분류 + 하위 카테고리) */
+    .cat-block { border: 1px solid #E5E7EB; border-radius: 10px; padding: 10px; margin-bottom: 8px; background: #FAFAFA; }
+    .cat-block-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: #1F2937; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .tag { background: #fff; border: 1px solid #E5E7EB; color: #1F2937; padding: 5px 9px; border-radius: 20px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+    .tag button { background: none; border: none; color: #9CA3AF; font-size: 12px; cursor: pointer; line-height: 1; }
     .add-cat-row { display: flex; gap: 6px; }
-    .add-cat-row button { width: 64px; flex-shrink: 0; background: #4F46E5; color: #fff; border: none; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .add-cat-row button { width: 64px; flex-shrink: 0; background: #4F46E5; color: #fff; border: none; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-del-parent { background: #FEE2E2; color: #DC2626; border: none; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; }
 
     /* 하단 내비게이션 */
     nav.bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-top: 1px solid #E5E7EB; display: grid; grid-template-columns: repeat(5, 1fr); z-index: 30; }
@@ -151,9 +155,10 @@
           </div>
           <div class="form-row">
             <select id="tx-category"></select>
-            <input type="number" id="tx-amount" placeholder="금액 (원)" required min="1" />
+            <select id="tx-subcategory"></select>
           </div>
-          <div class="form-group">
+          <div class="form-row">
+            <input type="number" id="tx-amount" placeholder="금액 (원)" required min="1" />
             <input type="text" id="tx-memo" placeholder="내용 (예: 점심 식사)" required />
           </div>
           <button type="submit" class="btn-primary">내역 추가하기</button>
@@ -186,7 +191,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title">카테고리별 통계</div>
+        <div class="card-title">카테고리별 통계 (대분류)</div>
         <div class="period-row">
           <input type="date" id="stat-cat-start" />
           <span>~</span>
@@ -251,7 +256,8 @@
               <tr>
                 <th>날짜</th>
                 <th>구분</th>
-                <th>카테고리</th>
+                <th>대분류</th>
+                <th>하위</th>
                 <th>결제수단</th>
                 <th>내용</th>
                 <th style="text-align:right">금액</th>
@@ -266,28 +272,28 @@
     <!-- ⑤ 설정 -->
     <section id="tab-settings" class="tab-page">
       <div class="card">
-        <div class="card-title">지출 카테고리 관리</div>
-        <div class="tag-list" id="cat-list-out"></div>
-        <div class="add-cat-row">
-          <input type="text" id="new-cat-out" placeholder="새 지출 카테고리" />
+        <div class="card-title">지출 카테고리 (대분류 / 하위 카테고리)</div>
+        <div id="cat-list-out"></div>
+        <div class="add-cat-row" style="margin-top:8px;">
+          <input type="text" id="new-cat-out" placeholder="새 지출 대분류 추가" />
           <button id="btn-add-out">추가</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">수입 카테고리 관리</div>
-        <div class="tag-list" id="cat-list-in"></div>
-        <div class="add-cat-row">
-          <input type="text" id="new-cat-in" placeholder="새 수입 카테고리" />
+        <div class="card-title">수입 카테고리 (대분류 / 하위 카테고리)</div>
+        <div id="cat-list-in"></div>
+        <div class="add-cat-row" style="margin-top:8px;">
+          <input type="text" id="new-cat-in" placeholder="새 수입 대분류 추가" />
           <button id="btn-add-in">추가</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">결제수단 관리</div>
+        <div class="card-title">결제수단 관리 (지출 전용)</div>
         <div class="tag-list" id="cat-list-pay"></div>
         <div class="add-cat-row">
-          <input type="text" id="new-cat-pay" placeholder="새 결제수단" />
+          <input type="text" id="new-cat-pay" placeholder="새 결제수단 추가" />
           <button id="btn-add-pay">추가</button>
         </div>
       </div>
@@ -329,9 +335,10 @@
     </div>
     <div class="form-row">
       <select id="edit-category"></select>
-      <input type="number" id="edit-amount" min="1" />
+      <select id="edit-subcategory"></select>
     </div>
-    <div class="form-group">
+    <div class="form-row">
+      <input type="number" id="edit-amount" min="1" />
       <input type="text" id="edit-memo" />
     </div>
     <div class="modal-actions">
@@ -360,10 +367,20 @@
   const db = getFirestore(app);
   const provider = new GoogleAuthProvider();
 
-  // 기본 카테고리
+  // 기본 카테고리 (대분류 -> 하위 카테고리 배열)
   const DEFAULT_SETTINGS = {
-    outCategories: ["식비", "교통", "쇼핑", "생활비", "통신비"],
-    inCategories: ["월급", "부수입", "기타"],
+    outTree: {
+      "식비": ["집밥", "외식", "카페"],
+      "교통": ["대중교통", "택시"],
+      "쇼핑": ["의류", "생활용품"],
+      "생활비": ["관리비", "공과금"],
+      "통신비": ["휴대폰", "구독료"]
+    },
+    inTree: {
+      "월급": ["기본급", "상여금"],
+      "부수입": ["알바", "중고거래"],
+      "기타": ["용돈", "환급"]
+    },
     paymentMethods: ["카드", "현금", "포인트"]
   };
 
@@ -378,19 +395,18 @@
   let homeChartMode = "out";
   let statCatMode = "out";
   let calYear = new Date().getFullYear();
-  let calMonth = new Date().getMonth(); // 0~11
+  let calMonth = new Date().getMonth();
   let selectedDate = new Date().toISOString().split("T")[0];
 
   let editId = null;
   let editType = "out";
 
-  // 차트 인스턴스
   let homePieChart = null;
   let statBarChart = null;
   let statCatPieChart = null;
   let statPayPieChart = null;
 
-  // 날짜 초기값 세팅
+  // 날짜 초기값
   const todayStr = new Date().toISOString().split("T")[0];
   const ymStr = todayStr.slice(0, 7);
   const monthStartStr = `${ymStr}-01`;
@@ -438,108 +454,212 @@
     });
   });
 
-  // 사용자 카테고리 설정 불러오기 & 저장
+  // 기존 배열 구조(구버전) -> 트리 구조 자동 호환 변환
+  function arrayToTree(arr, fallbackTree) {
+    const tree = {};
+    (arr || []).forEach(k => { tree[k] = fallbackTree[k] ? [...fallbackTree[k]] : []; });
+    return Object.keys(tree).length ? tree : structuredClone(fallbackTree);
+  }
+
   async function loadUserSettings(uid) {
     const ref = doc(db, "userSettings", uid);
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      const data = snap.data();
+      const d = snap.data();
       userSettings = {
-        outCategories: data.outCategories || [...DEFAULT_SETTINGS.outCategories],
-        inCategories: data.inCategories || [...DEFAULT_SETTINGS.inCategories],
-        paymentMethods: data.paymentMethods || [...DEFAULT_SETTINGS.paymentMethods]
+        outTree: d.outTree || arrayToTree(d.outCategories, DEFAULT_SETTINGS.outTree),
+        inTree: d.inTree || arrayToTree(d.inCategories, DEFAULT_SETTINGS.inTree),
+        paymentMethods: d.paymentMethods || [...DEFAULT_SETTINGS.paymentMethods]
       };
     } else {
       userSettings = structuredClone(DEFAULT_SETTINGS);
       await setDoc(ref, userSettings);
     }
     renderSelectOptions();
-    renderSettingsTags();
+    renderSettingsUI();
   }
 
   async function saveUserSettings() {
     if (!currentUser) return;
     await setDoc(doc(db, "userSettings", currentUser.uid), userSettings);
     renderSelectOptions();
-    renderSettingsTags();
+    renderSettingsUI();
   }
 
+  function getTree(type) {
+    return type === "out" ? userSettings.outTree : userSettings.inTree;
+  }
+
+  // 홈 입력 폼 옵션 렌더링
   function renderSelectOptions() {
-    const catSelect = document.getElementById("tx-category");
-    const paySelect = document.getElementById("tx-payment");
-    const cats = formType === "out" ? userSettings.outCategories : userSettings.inCategories;
-    catSelect.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
-    paySelect.innerHTML = userSettings.paymentMethods.map(p => `<option value="${p}">${p}</option>`).join("");
+    const payEl = document.getElementById("tx-payment");
+    if (formType === "in") {
+      payEl.classList.add("hidden");
+    } else {
+      payEl.classList.remove("hidden");
+      payEl.innerHTML = userSettings.paymentMethods.map(p => `<option value="${p}">${p}</option>`).join("");
+    }
+
+    const catEl = document.getElementById("tx-category");
+    const parents = Object.keys(getTree(formType));
+    catEl.innerHTML = parents.map(c => `<option value="${c}">${c}</option>`).join("");
+    renderSubOptions("tx-category", "tx-subcategory", formType);
   }
 
-  function renderEditSelectOptions(selectedCat = "", selectedPay = "") {
-    const catSelect = document.getElementById("edit-category");
-    const paySelect = document.getElementById("edit-payment");
-    const cats = editType === "out" ? [...userSettings.outCategories] : [...userSettings.inCategories];
-    if (selectedCat && !cats.includes(selectedCat)) cats.push(selectedCat);
-    const pays = [...userSettings.paymentMethods];
-    if (selectedPay && !pays.includes(selectedPay)) pays.push(selectedPay);
-    catSelect.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
-    paySelect.innerHTML = pays.map(p => `<option value="${p}">${p}</option>`).join("");
-    if (selectedCat) catSelect.value = selectedCat;
-    if (selectedPay) paySelect.value = selectedPay;
+  function renderSubOptions(parentId, subId, type, selectedSub = "") {
+    const parentVal = document.getElementById(parentId).value;
+    const subEl = document.getElementById(subId);
+    const tree = getTree(type);
+    const subs = [...(tree[parentVal] || [])];
+    if (selectedSub && !subs.includes(selectedSub)) subs.push(selectedSub);
+
+    if (subs.length === 0) {
+      subEl.innerHTML = `<option value="">하위 없음</option>`;
+    } else {
+      subEl.innerHTML = `<option value="">(선택 안 함)</option>` + subs.map(s => `<option value="${s}">${s}</option>`).join("");
+    }
+    if (selectedSub) subEl.value = selectedSub;
   }
 
-  // 삭제된 카테고리 라벨 처리 ('식비_삭제됨')
+  document.getElementById("tx-category").addEventListener("change", () => renderSubOptions("tx-category", "tx-subcategory", formType));
+  document.getElementById("edit-category").addEventListener("change", () => renderSubOptions("edit-category", "edit-subcategory", editType));
+
+  // 삭제된 라벨 표시
   function displayCategory(type, cat) {
-    const activeList = type === "out" ? userSettings.outCategories : userSettings.inCategories;
-    return activeList.includes(cat) ? cat : `${cat}_삭제됨`;
+    const tree = getTree(type);
+    return Object.prototype.hasOwnProperty.call(tree, cat) ? cat : `${cat}_삭제됨`;
   }
-  function displayPayment(pay) {
+  function displaySubCategory(type, cat, sub) {
+    if (!sub) return "-";
+    const tree = getTree(type);
+    const subs = tree[cat];
+    if (!subs) return `${sub}_삭제됨`;
+    return subs.includes(sub) ? sub : `${sub}_삭제됨`;
+  }
+  function displayPayment(type, pay) {
+    if (type === "in") return "현금";
     return userSettings.paymentMethods.includes(pay) ? pay : `${pay}_삭제됨`;
   }
 
-  // 설정 태그 렌더링 및 추가/삭제
-  function renderSettingsTags() {
-    const bindList = (elId, key) => {
+  // 설정 화면 렌더링 (대분류 + 하위 카테고리)
+  function renderSettingsUI() {
+    const renderTreeBox = (elId, treeKey, label) => {
       const wrap = document.getElementById(elId);
       wrap.innerHTML = "";
-      userSettings[key].forEach((name, idx) => {
-        const tag = document.createElement("span");
-        tag.className = "tag";
-        tag.innerHTML = `${name} <button title="삭제">✕</button>`;
-        tag.querySelector("button").addEventListener("click", async () => {
-          if (userSettings[key].length <= 1) {
-            alert("최소 1개 이상은 남겨두어야 합니다.");
+      const tree = userSettings[treeKey];
+      Object.keys(tree).forEach((parent) => {
+        const block = document.createElement("div");
+        block.className = "cat-block";
+        block.innerHTML = `
+          <div class="cat-block-head">
+            <span>${parent}</span>
+            <button class="btn-del-parent">대분류 삭제</button>
+          </div>
+          <div class="tag-list"></div>
+          <div class="add-cat-row">
+            <input type="text" placeholder="${parent} 하위 카테고리 추가" />
+            <button type="button">추가</button>
+          </div>
+        `;
+        // 대분류 삭제
+        block.querySelector(".btn-del-parent").addEventListener("click", async () => {
+          if (Object.keys(tree).length <= 1) {
+            alert("최소 1개 이상의 대분류는 남겨두어야 합니다.");
             return;
           }
-          if (!confirm(`'${name}' 항목을 삭제할까요?\n기존 내역에는 '${name}_삭제됨'으로 표시됩니다.`)) return;
-          userSettings[key].splice(idx, 1);
+          if (!confirm(`'${parent}' 대분류를 삭제할까요?\n기존 내역에는 '${parent}_삭제됨'으로 표시됩니다.`)) return;
+          delete tree[parent];
           await saveUserSettings();
           renderAll();
         });
-        wrap.appendChild(tag);
+        // 하위 태그
+        const tagList = block.querySelector(".tag-list");
+        (tree[parent] || []).forEach((sub, idx) => {
+          const tag = document.createElement("span");
+          tag.className = "tag";
+          tag.innerHTML = `${sub} <button title="삭제">✕</button>`;
+          tag.querySelector("button").addEventListener("click", async () => {
+            if (!confirm(`'${sub}' 하위 카테고리를 삭제할까요?\n기존 내역에는 '${sub}_삭제됨'으로 표시됩니다.`)) return;
+            tree[parent].splice(idx, 1);
+            await saveUserSettings();
+            renderAll();
+          });
+          tagList.appendChild(tag);
+        });
+        // 하위 추가
+        const subInput = block.querySelector(".add-cat-row input");
+        block.querySelector(".add-cat-row button").addEventListener("click", async () => {
+          const val = subInput.value.trim();
+          if (!val) return;
+          if (!tree[parent]) tree[parent] = [];
+          if (tree[parent].includes(val)) {
+            alert("이미 있는 하위 카테고리입니다.");
+            return;
+          }
+          tree[parent].push(val);
+          subInput.value = "";
+          await saveUserSettings();
+        });
+        wrap.appendChild(block);
       });
     };
-    bindList("cat-list-out", "outCategories");
-    bindList("cat-list-in", "inCategories");
-    bindList("cat-list-pay", "paymentMethods");
+
+    renderTreeBox("cat-list-out", "outTree", "지출");
+    renderTreeBox("cat-list-in", "inTree", "수입");
+
+    // 결제수단
+    const payWrap = document.getElementById("cat-list-pay");
+    payWrap.innerHTML = "";
+    userSettings.paymentMethods.forEach((name, idx) => {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.innerHTML = `${name} <button title="삭제">✕</button>`;
+      tag.querySelector("button").addEventListener("click", async () => {
+        if (userSettings.paymentMethods.length <= 1) {
+          alert("최소 1개 이상은 남겨두어야 합니다.");
+          return;
+        }
+        if (!confirm(`'${name}' 결제수단을 삭제할까요?\n기존 내역에는 '${name}_삭제됨'으로 표시됩니다.`)) return;
+        userSettings.paymentMethods.splice(idx, 1);
+        await saveUserSettings();
+        renderAll();
+      });
+      payWrap.appendChild(tag);
+    });
   }
 
-  const bindAdd = (btnId, inputId, key) => {
+  // 대분류 추가 버튼
+  const bindAddParent = (btnId, inputId, treeKey) => {
     document.getElementById(btnId).addEventListener("click", async () => {
       const input = document.getElementById(inputId);
       const val = input.value.trim();
       if (!val) return;
-      if (userSettings[key].includes(val)) {
-        alert("이미 존재하는 항목입니다.");
+      if (Object.prototype.hasOwnProperty.call(userSettings[treeKey], val)) {
+        alert("이미 존재하는 대분류입니다.");
         return;
       }
-      userSettings[key].push(val);
+      userSettings[treeKey][val] = [];
       input.value = "";
       await saveUserSettings();
     });
   };
-  bindAdd("btn-add-out", "new-cat-out", "outCategories");
-  bindAdd("btn-add-in", "new-cat-in", "inCategories");
-  bindAdd("btn-add-pay", "new-cat-pay", "paymentMethods");
+  bindAddParent("btn-add-out", "new-cat-out", "outTree");
+  bindAddParent("btn-add-in", "new-cat-in", "inTree");
 
-  // 홈 입력 폼 지출/수입 토글
+  document.getElementById("btn-add-pay").addEventListener("click", async () => {
+    const input = document.getElementById("new-cat-pay");
+    const val = input.value.trim();
+    if (!val) return;
+    if (userSettings.paymentMethods.includes(val)) {
+      alert("이미 존재하는 결제수단입니다.");
+      return;
+    }
+    userSettings.paymentMethods.push(val);
+    input.value = "";
+    await saveUserSettings();
+  });
+
+  // 홈 입력 지출/수입 토글
   const btnOut = document.getElementById("btn-type-out");
   const btnIn = document.getElementById("btn-type-in");
   btnOut.addEventListener("click", () => {
@@ -563,8 +683,9 @@
       uid: currentUser.uid,
       type: formType,
       date: document.getElementById("tx-date").value,
-      payment: document.getElementById("tx-payment").value,
+      payment: formType === "in" ? "현금" : document.getElementById("tx-payment").value,
       category: document.getElementById("tx-category").value,
+      subCategory: document.getElementById("tx-subcategory").value,
       amount: Number(document.getElementById("tx-amount").value),
       memo: document.getElementById("tx-memo").value.trim(),
       createdAt: Date.now()
@@ -591,7 +712,6 @@
     renderTable();
   }
 
-  // 원그래프 공통 헬퍼
   function drawPie(existingChart, canvasId, groupedObj) {
     const labels = Object.keys(groupedObj);
     const values = Object.values(groupedObj);
@@ -616,16 +736,14 @@
         plugins: {
           legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
           tooltip: {
-            callbacks: {
-              label: (c) => `${c.label}: ${Number(c.raw).toLocaleString()}원`
-            }
+            callbacks: { label: (c) => `${c.label}: ${Number(c.raw).toLocaleString()}원` }
           }
         }
       }
     });
   }
 
-  // ① 홈 렌더링
+  // ① 홈
   document.querySelectorAll("#home-chart-tabs button").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#home-chart-tabs button").forEach(b => b.classList.remove("active"));
@@ -651,7 +769,7 @@
         const k = displayCategory("in", t.category);
         grouped[k] = (grouped[k] || 0) + t.amount;
       } else if (homeChartMode === "payment" && t.type === "out") {
-        const k = displayPayment(t.payment);
+        const k = displayPayment("out", t.payment);
         grouped[k] = (grouped[k] || 0) + t.amount;
       }
     });
@@ -661,7 +779,7 @@
     homePieChart = drawPie(homePieChart, "homePieChart", grouped);
   }
 
-  // ② 통계 렌더링
+  // ② 통계
   ["stat-bar-start", "stat-bar-end", "stat-cat-start", "stat-cat-end", "stat-pay-start", "stat-pay-end"].forEach(id => {
     document.getElementById(id).addEventListener("change", renderStats);
   });
@@ -675,7 +793,6 @@
   });
 
   function renderStats() {
-    // 월별 막대 그래프
     const bStart = document.getElementById("stat-bar-start").value;
     const bEnd = document.getElementById("stat-bar-end").value;
     const monthMap = {};
@@ -696,14 +813,9 @@
           { label: "지출", data: months.map(m => monthMap[m].out), backgroundColor: "#EF4444" }
         ]
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { position: "bottom" } }
-      }
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
     });
 
-    // 카테고리 원 그래프
     const cStart = document.getElementById("stat-cat-start").value;
     const cEnd = document.getElementById("stat-cat-end").value;
     const catGroup = {};
@@ -715,20 +827,19 @@
     });
     statCatPieChart = drawPie(statCatPieChart, "statCatPieChart", catGroup);
 
-    // 결제수단 원 그래프
     const pStart = document.getElementById("stat-pay-start").value;
     const pEnd = document.getElementById("stat-pay-end").value;
     const payGroup = {};
     transactions.forEach(t => {
       if (t.type !== "out") return;
       if ((pStart && t.date < pStart) || (pEnd && t.date > pEnd)) return;
-      const k = displayPayment(t.payment);
+      const k = displayPayment("out", t.payment);
       payGroup[k] = (payGroup[k] || 0) + t.amount;
     });
     statPayPieChart = drawPie(statPayPieChart, "statPayPieChart", payGroup);
   }
 
-  // ③ 달력 렌더링
+  // ③ 달력
   document.getElementById("cal-prev").addEventListener("click", () => {
     calMonth--;
     if (calMonth < 0) { calMonth = 11; calYear--; }
@@ -756,9 +867,7 @@
       daySums[t.date][t.type] += t.amount;
     });
 
-    for (let i = 0; i < firstDow; i++) {
-      body.appendChild(document.createElement("div"));
-    }
+    for (let i = 0; i < firstDow; i++) body.appendChild(document.createElement("div"));
     for (let d = 1; d <= lastDate; d++) {
       const dateStr = `${ymPrefix}-${String(d).padStart(2, "0")}`;
       const cell = document.createElement("div");
@@ -769,14 +878,10 @@
         ${s && s.in ? `<span class="cal-amt text-in">+${s.in.toLocaleString()}</span>` : ""}
         ${s && s.out ? `<span class="cal-amt text-out">-${s.out.toLocaleString()}</span>` : ""}
       `;
-      cell.addEventListener("click", () => {
-        selectedDate = dateStr;
-        renderCalendar();
-      });
+      cell.addEventListener("click", () => { selectedDate = dateStr; renderCalendar(); });
       body.appendChild(cell);
     }
 
-    // 선택 날짜 상세 내역
     document.getElementById("cal-detail-title").textContent = `${selectedDate.replaceAll("-", ".")} 세부내역`;
     const detailEl = document.getElementById("cal-detail-list");
     const dayTxs = transactions.filter(t => t.date === selectedDate);
@@ -785,12 +890,13 @@
     } else {
       detailEl.innerHTML = "";
       dayTxs.forEach(t => {
+        const subText = t.subCategory ? ` > ${displaySubCategory(t.type, t.category, t.subCategory)}` : "";
         const row = document.createElement("div");
         row.className = "tx-item";
         row.innerHTML = `
           <div class="tx-left">
             <span class="tx-title">${t.memo}</span>
-            <span class="tx-meta">${displayCategory(t.type, t.category)} · ${displayPayment(t.payment)}</span>
+            <span class="tx-meta">${displayCategory(t.type, t.category)}${subText} · ${displayPayment(t.type, t.payment)}</span>
           </div>
           <div class="tx-right ${t.type === "in" ? "text-in" : "text-out"}">
             ${t.type === "in" ? "+" : "-"}${t.amount.toLocaleString()}원
@@ -802,7 +908,7 @@
     }
   }
 
-  // ④ 테이블 렌더링
+  // ④ 테이블
   document.getElementById("tbl-start").addEventListener("change", renderTable);
   document.getElementById("tbl-end").addEventListener("change", renderTable);
 
@@ -813,7 +919,7 @@
     const filtered = transactions.filter(t => (!start || t.date >= start) && (!end || t.date <= end));
     tbody.innerHTML = "";
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#9CA3AF; padding:24px;">조회된 내역이 없습니다.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#9CA3AF; padding:24px;">조회된 내역이 없습니다.</td></tr>`;
       return;
     }
     filtered.forEach(t => {
@@ -822,7 +928,8 @@
         <td>${t.date.replaceAll("-", ".")}</td>
         <td class="${t.type === "in" ? "text-in" : "text-out"}">${t.type === "in" ? "수입" : "지출"}</td>
         <td>${displayCategory(t.type, t.category)}</td>
-        <td>${displayPayment(t.payment)}</td>
+        <td>${displaySubCategory(t.type, t.category, t.subCategory)}</td>
+        <td>${displayPayment(t.type, t.payment)}</td>
         <td>${t.memo}</td>
         <td class="td-right ${t.type === "in" ? "text-in" : "text-out"}">${t.type === "in" ? "+" : "-"}${t.amount.toLocaleString()}</td>
       `;
@@ -839,18 +946,29 @@
   function syncEditTypeBtns() {
     editOutBtn.className = editType === "out" ? "type-btn active-out" : "type-btn";
     editInBtn.className = editType === "in" ? "type-btn active-in" : "type-btn";
+    const payEl = document.getElementById("edit-payment");
+    if (editType === "in") payEl.classList.add("hidden");
+    else payEl.classList.remove("hidden");
   }
 
-  editOutBtn.addEventListener("click", () => {
-    editType = "out";
-    syncEditTypeBtns();
-    renderEditSelectOptions();
-  });
-  editInBtn.addEventListener("click", () => {
-    editType = "in";
-    syncEditTypeBtns();
-    renderEditSelectOptions();
-  });
+  function renderEditSelects(selectedCat = "", selectedSub = "", selectedPay = "") {
+    const payEl = document.getElementById("edit-payment");
+    const pays = [...userSettings.paymentMethods];
+    if (selectedPay && !pays.includes(selectedPay)) pays.push(selectedPay);
+    payEl.innerHTML = pays.map(p => `<option value="${p}">${p}</option>`).join("");
+    if (selectedPay) payEl.value = selectedPay;
+
+    const catEl = document.getElementById("edit-category");
+    const cats = Object.keys(getTree(editType));
+    if (selectedCat && !cats.includes(selectedCat)) cats.push(selectedCat);
+    catEl.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+    if (selectedCat) catEl.value = selectedCat;
+
+    renderSubOptions("edit-category", "edit-subcategory", editType, selectedSub);
+  }
+
+  editOutBtn.addEventListener("click", () => { editType = "out"; syncEditTypeBtns(); renderEditSelects(); });
+  editInBtn.addEventListener("click", () => { editType = "in"; syncEditTypeBtns(); renderEditSelects(); });
 
   function openEditModal(tx) {
     editId = tx.id;
@@ -859,7 +977,7 @@
     document.getElementById("edit-date").value = tx.date;
     document.getElementById("edit-amount").value = tx.amount;
     document.getElementById("edit-memo").value = tx.memo;
-    renderEditSelectOptions(tx.category, tx.payment);
+    renderEditSelects(tx.category, tx.subCategory || "", tx.payment || "현금");
     modal.classList.add("open");
   }
 
@@ -871,8 +989,9 @@
     await updateDoc(doc(db, "transactions", editId), {
       type: editType,
       date: document.getElementById("edit-date").value,
-      payment: document.getElementById("edit-payment").value,
+      payment: editType === "in" ? "현금" : document.getElementById("edit-payment").value,
       category: document.getElementById("edit-category").value,
+      subCategory: document.getElementById("edit-subcategory").value,
       amount: Number(document.getElementById("edit-amount").value),
       memo: document.getElementById("edit-memo").value.trim()
     });
@@ -886,15 +1005,16 @@
     modal.classList.remove("open");
   });
 
-  // ⑤ CSV 내보내기 (UTF-8 BOM 적용 - 엑셀 한글 깨짐 완벽 방지)
+  // ⑤ CSV 내보내기 (UTF-8 BOM 적용)
   document.getElementById("btn-export-csv").addEventListener("click", () => {
-    const header = ["날짜", "구분", "카테고리", "결제수단", "내용", "금액"];
+    const header = ["날짜", "구분", "대분류", "하위 카테고리", "결제수단", "내용", "금액"];
     const escapeCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = transactions.map(t => [
       t.date.replaceAll("-", "."),
       t.type === "in" ? "수입" : "지출",
       displayCategory(t.type, t.category),
-      displayPayment(t.payment),
+      displaySubCategory(t.type, t.category, t.subCategory),
+      displayPayment(t.type, t.payment),
       t.memo,
       t.amount
     ].map(escapeCsv).join(","));
