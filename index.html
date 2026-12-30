@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>나의 가계부</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#4F46E5" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif; }
+    body { background: #F3F4F6; color: #111827; padding-bottom: 40px; }
+    .container { max-width: 480px; margin: 0 auto; background: #fff; min-height: 100vh; box-shadow: 0 0 20px rgba(0,0,0,0.05); }
+    
+    /* 헤더 */
+    header { background: #4F46E5; color: #fff; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 18px; font-weight: 700; }
+    .btn-logout { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+
+    /* 로그인 화면 */
+    #login-view { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 30px; text-align: center; }
+    #login-view h2 { font-size: 24px; margin-bottom: 10px; color: #1F2937; }
+    #login-view p { font-size: 14px; color: #6B7280; margin-bottom: 30px; }
+    .btn-google { background: #fff; border: 1px solid #D1D5DB; padding: 14px 24px; border-radius: 12px; font-size: 15px; font-weight: 600; color: #374151; cursor: pointer; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+    /* 메인 앱 화면 */
+    #app-view { display: none; }
+    .summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 16px 20px; background: #EEF2FF; }
+    .summary-card { background: #fff; padding: 12px 8px; border-radius: 10px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .summary-card span { display: block; font-size: 11px; color: #6B7280; margin-bottom: 4px; }
+    .summary-card strong { font-size: 13px; }
+    .text-in { color: #2563EB; }
+    .text-out { color: #DC2626; }
+
+    /* 입력 폼 */
+    .form-box { padding: 20px; border-bottom: 8px solid #F3F4F6; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .form-group { margin-bottom: 10px; }
+    input, select { width: 100%; padding: 11px 12px; border: 1px solid #D1D5DB; border-radius: 10px; font-size: 14px; outline: none; background: #fff; }
+    input:focus, select:focus { border-color: #4F46E5; }
+    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .type-btn { padding: 10px; border: 1px solid #D1D5DB; border-radius: 10px; background: #fff; font-weight: 600; font-size: 14px; color: #6B7280; cursor: pointer; }
+    .type-btn.active-out { background: #FEE2E2; border-color: #EF4444; color: #DC2626; }
+    .type-btn.active-in { background: #DBEAFE; border-color: #3B82F6; color: #2563EB; }
+    .btn-submit { width: 100%; padding: 13px; background: #4F46E5; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+
+    /* 내역 리스트 */
+    .list-box { padding: 20px; }
+    .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .list-header h3 { font-size: 16px; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #E5E7EB; }
+    .item-left { display: flex; flex-direction: column; gap: 3px; }
+    .item-title { font-size: 15px; font-weight: 600; }
+    .item-meta { font-size: 12px; color: #6B7280; }
+    .item-right { text-align: right; display: flex; align-items: center; gap: 10px; }
+    .item-amount { font-size: 15px; font-weight: 700; }
+    .btn-del { background: none; border: none; color: #9CA3AF; font-size: 16px; cursor: pointer; padding: 4px; }
+    .empty-msg { text-align: center; color: #9CA3AF; padding: 30px 0; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 로그인 화면 -->
+  <div id="login-view">
+    <h2>💰 나의 가계부</h2>
+    <p>구글 계정으로 로그인해<br>나만의 수입·지출 내역을 관리해 보세요.</p>
+    <button class="btn-google" id="btn-login">
+      <span>🔐</span> Google 계정으로 시작하기
+    </button>
+  </div>
+
+  <!-- 메인 앱 화면 -->
+  <div id="app-view">
+    <header>
+      <h1 id="header-title">나의 가계부</h1>
+      <button class="btn-logout" id="btn-logout">로그아웃</button>
+    </header>
+
+    <div class="summary">
+      <div class="summary-card">
+        <span>이번 달 수입</span>
+        <strong class="text-in" id="sum-in">0원</strong>
+      </div>
+      <div class="summary-card">
+        <span>이번 달 지출</span>
+        <strong class="text-out" id="sum-out">0원</strong>
+      </div>
+      <div class="summary-card">
+        <span>잔액</span>
+        <strong id="sum-bal">0원</strong>
+      </div>
+    </div>
+
+    <div class="form-box">
+      <div class="type-toggle">
+        <button type="button" class="type-btn active-out" id="btn-type-out">지출</button>
+        <button type="button" class="type-btn" id="btn-type-in">수입</button>
+      </div>
+      <form id="tx-form">
+        <div class="form-row">
+          <input type="date" id="tx-date" required />
+          <select id="tx-payment">
+            <option value="카드">카드</option>
+            <option value="현금">현금</option>
+            <option value="계좌이체">계좌이체</option>
+            <option value="네이버페이">네이버페이</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <select id="tx-category">
+            <option value="식비">식비</option>
+            <option value="카페/간식">카페/간식</option>
+            <option value="교통">교통</option>
+            <option value="쇼핑">쇼핑</option>
+            <option value="문화/취미">문화/취미</option>
+            <option value="고정지출">고정지출</option>
+            <option value="수입">수입/용돈</option>
+            <option value="기타">기타</option>
+          </select>
+          <input type="number" id="tx-amount" placeholder="금액 (원)" required min="1" />
+        </div>
+        <div class="form-group">
+          <input type="text" id="tx-memo" placeholder="내용 (예: 점심 식사)" required />
+        </div>
+        <button type="submit" class="btn-submit">내역 추가하기</button>
+      </form>
+    </div>
+
+    <div class="list-box">
+      <div class="list-header">
+        <h3>최근 내역</h3>
+      </div>
+      <div id="tx-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase 연동 코드 -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, collection, addDoc, query, where, orderBy, onSnapshot, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDJyYvaiVwiFypOOOOvWiM6_NJN6zf4trg",
+    authDomain: "my-budget-58c91.firebaseapp.com",
+    projectId: "my-budget-58c91",
+    storageBucket: "my-budget-58c91.firebasestorage.app",
+    messagingSenderId: "45605395569",
+    appId: "1:45605395569:web:4e58b27262270f3eb90fd0"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const provider = new GoogleAuthProvider();
+
+  let currentUser = null;
+  let currentType = "out";
+  let unsubscribe = null;
+
+  // 오늘 날짜 기본 세팅
+  const dateInput = document.getElementById("tx-date");
+  dateInput.value = new Date().toISOString().split("T")[0];
+
+  // 수입/지출 버튼 토글
+  const btnOut = document.getElementById("btn-type-out");
+  const btnIn = document.getElementById("btn-type-in");
+  btnOut.addEventListener("click", () => {
+    currentType = "out";
+    btnOut.className = "type-btn active-out";
+    btnIn.className = "type-btn";
+  });
+  btnIn.addEventListener("click", () => {
+    currentType = "in";
+    btnIn.className = "type-btn active-in";
+    btnOut.className = "type-btn";
+  });
+
+  // 로그인 / 로그아웃
+  document.getElementById("btn-login").addEventListener("click", () => signInWithPopup(auth, provider));
+  document.getElementById("btn-logout").addEventListener("click", () => signOut(auth));
+
+  onAuthStateChanged(auth, (user) => {
+    currentUser = user;
+    if (user) {
+      document.getElementById("login-view").style.display = "none";
+      document.getElementById("app-view").style.display = "block";
+      document.getElementById("header-title").textContent = `${user.displayName}님의 가계부`;
+      loadTransactions(user.uid);
+    } else {
+      document.getElementById("login-view").style.display = "flex";
+      document.getElementById("app-view").style.display = "none";
+      if (unsubscribe) unsubscribe();
+    }
+  });
+
+  // 내역 추가
+  document.getElementById("tx-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+
+    await addDoc(collection(db, "transactions"), {
+      uid: currentUser.uid,
+      type: currentType,
+      date: dateInput.value,
+      payment: document.getElementById("tx-payment").value,
+      category: document.getElementById("tx-category").value,
+      amount: Number(document.getElementById("tx-amount").value),
+      memo: document.getElementById("tx-memo").value.trim(),
+      createdAt: Date.now()
+    });
+
+    document.getElementById("tx-amount").value = "";
+    document.getElementById("tx-memo").value = "";
+  });
+
+  // 내역 불러오기 (본인 데이터만 실시간 동기화)
+  function loadTransactions(uid) {
+    if (unsubscribe) unsubscribe();
+    const q = query(collection(db, "transactions"), where("uid", "==", uid), orderBy("date", "desc"));
+    unsubscribe = onSnapshot(q, (snapshot) => {
+      const listEl = document.getElementById("tx-list");
+      listEl.innerHTML = "";
+      let sumIn = 0, sumOut = 0;
+      const thisMonth = new Date().toISOString().slice(0, 7);
+
+      if (snapshot.empty) {
+        listEl.innerHTML = `<div class="empty-msg">아직 등록된 내역이 없습니다.</div>`;
+      }
+
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d.date.startsWith(thisMonth)) {
+          if (d.type === "in") sumIn += d.amount;
+          else sumOut += d.amount;
+        }
+        const fmtDate = d.date.replaceAll("-", ".");
+        const row = document.createElement("div");
+        row.className = "item";
+        row.innerHTML = `
+          <div class="item-left">
+            <span class="item-title">${d.memo}</span>
+            <span class="item-meta">${fmtDate} · ${d.category} · ${d.payment}</span>
+          </div>
+          <div class="item-right">
+            <span class="item-amount ${d.type === "in" ? "text-in" : "text-out"}">
+              ${d.type === "in" ? "+" : "-"}${d.amount.toLocaleString()}원
+            </span>
+            <button class="btn-del" data-id="${docSnap.id}">✕</button>
+          </div>
+        `;
+        row.querySelector(".btn-del").addEventListener("click", async () => {
+          if (confirm("이 내역을 삭제할까요?")) {
+            await deleteDoc(doc(db, "transactions", docSnap.id));
+          }
+        });
+        listEl.appendChild(row);
+      });
+
+      document.getElementById("sum-in").textContent = `${sumIn.toLocaleString()}원`;
+      document.getElementById("sum-out").textContent = `${sumOut.toLocaleString()}원`;
+      document.getElementById("sum-bal").textContent = `${(sumIn - sumOut).toLocaleString()}원`;
+    });
+  }
+</script>
+</body>
+</html>
