@@ -279,7 +279,7 @@
         </div>
       </section>
 
-      <!-- 포켓 (이중 통화 지원) -->
+      <!-- 포켓 (이중 통화 + 포켓 수정) -->
       <section id="tab-pocket" class="tab-page">
         <div id="pocket-list-view">
           <button type="button" class="btn-primary" id="btn-open-new-pocket" style="margin-bottom:14px;">+ 새로운 포켓 만들기</button>
@@ -317,7 +317,7 @@
         </div>
       </section>
 
-      <!-- 자산 -->
+      <!-- 자산 (기초 현금 카테고리별 관리) -->
       <section id="tab-asset" class="tab-page">
         <div class="asset-hero">
           <div class="label">실시간 총자산 (수입-지출-포켓+투자손익)</div>
@@ -325,8 +325,16 @@
           <div class="sub-row"><span id="asset-cash-sub">현금성 자산 0원</span><span id="asset-invest-sub">투자 손익 0원</span></div>
         </div>
         <div class="card">
-          <div class="card-title">기초 현금 (시작 잔액)</div>
-          <div class="add-cat-row"><input type="number" id="asset-base-cash" placeholder="가계부 시작 전 보유 현금 (원)" /><button type="button" id="btn-save-base-cash">저장</button></div>
+          <div class="card-title">
+            <span>기초 현금 (시작 잔액)</span>
+            <strong id="base-cash-sum" style="color:#4F46E5;">0원</strong>
+          </div>
+          <div id="base-cash-list" style="margin-bottom:10px;"></div>
+          <div class="form-row" style="margin-bottom:6px;">
+            <input type="text" id="bc-category" placeholder="항목 (예: 적금, 예금, 비상금)" />
+            <input type="number" id="bc-amount" placeholder="금액 (원)" />
+          </div>
+          <button type="button" class="btn-primary" id="btn-add-base-cash" style="padding:9px; font-size:13px;">+ 기초 현금 항목 추가</button>
         </div>
         <div class="card">
           <div class="invest-summary-head"><strong style="font-size:15px;">평가손익</strong><strong id="inv-sum-profit" style="font-size:16px;">0원 (0.00%)</strong></div>
@@ -438,6 +446,7 @@
     <div class="modal-actions"><button type="button" class="btn-danger" id="btn-delete-ptx">삭제</button><button type="button" class="btn-primary" id="btn-save-ptx">저장</button></div>
   </div>
 </div>
+
 <div class="modal-bg" id="pocket-edit-modal">
   <div class="modal-box">
     <div class="card-title"><span>포켓 정보 수정</span><button type="button" class="btn-sm" id="btn-close-pocket-edit">닫기</button></div>
@@ -457,7 +466,7 @@
     <button type="button" class="btn-primary" id="btn-save-pocket-edit">수정 내용 저장</button>
   </div>
 </div>
-  
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -500,7 +509,8 @@
     inTree: { "월급": ["기본급", "상여금"], "부수입": ["알바", "중고거래"], "기타": ["용돈", "환급"] },
     paymentMethods: ["카드", "현금", "포인트"],
     pocketCategories: ["식비", "카페", "교통", "쇼핑", "숙박", "입장료", "기타"],
-    baseCash: 0
+    baseCash: 0,
+    baseCashItems: []
   };
   const PALETTE = ["#4F46E5", "#EC4899", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EF4444", "#14B8A6", "#F97316", "#64748B"];
 
@@ -600,21 +610,26 @@
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const d = snap.data();
+      const legacyBase = Number(d.baseCash || 0);
+      const items = Array.isArray(d.baseCashItems)
+        ? d.baseCashItems
+        : (legacyBase > 0 ? [{ category: "기본 현금", amount: legacyBase }] : []);
       userSettings = {
         outTree: d.outTree || JSON.parse(JSON.stringify(DEFAULT_SETTINGS.outTree)),
         inTree: d.inTree || JSON.parse(JSON.stringify(DEFAULT_SETTINGS.inTree)),
         paymentMethods: d.paymentMethods || [...DEFAULT_SETTINGS.paymentMethods],
         pocketCategories: d.pocketCategories || [...DEFAULT_SETTINGS.pocketCategories],
-        baseCash: Number(d.baseCash || 0)
+        baseCash: items.reduce((s, it) => s + Number(it.amount || 0), 0),
+        baseCashItems: items
       };
     } else {
       userSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
       await setDoc(ref, userSettings);
     }
-    $("asset-base-cash").value = userSettings.baseCash || "";
     renderSelectOptions();
     renderSettingsUI();
     renderPocketCatOptions();
+    renderBaseCashList();
   }
 
   async function saveUserSettings() {
@@ -1052,6 +1067,8 @@
   }
   $("btn-back-pocket").addEventListener("click", () => { activePocketId = null; renderPocketTab(); });
   $("btn-delete-pocket").addEventListener("click", async () => { if (!activePocketId || !confirm("이 포켓을 삭제할까요?")) return; await deleteDoc(doc(db, "pockets", activePocketId)); activePocketId = null; });
+
+  // 포켓 정보 수정 (이름·기간·예산·환율)
   $("btn-edit-pocket").addEventListener("click", () => {
     const pk = pockets.find(p => p.id === activePocketId);
     if (!pk) return;
@@ -1073,11 +1090,9 @@
     }
     $("pocket-edit-modal").classList.add("open");
   });
-
   $("btn-close-pocket-edit").addEventListener("click", () => {
     $("pocket-edit-modal").classList.remove("open");
   });
-
   $("btn-save-pocket-edit").addEventListener("click", async () => {
     const pk = pockets.find(p => p.id === activePocketId);
     if (!pk) return;
@@ -1095,6 +1110,7 @@
     await updateDoc(doc(db, "pockets", pk.id), { name, startDate, endDate, budgetLocal, budgetKRW, rateToKRW });
     $("pocket-edit-modal").classList.remove("open");
   });
+
   $("pocket-tx-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const pk = pockets.find(p => p.id === activePocketId); if (!pk) return;
     const next = [...(pk.items || []), {
@@ -1123,14 +1139,61 @@
     $("ptx-edit-modal").classList.remove("open");
   });
 
+  // 기초 현금 (카테고리별 항목 관리)
+  function renderBaseCashList() {
+    const listEl = $("base-cash-list");
+    const items = userSettings.baseCashItems || [];
+    const total = items.reduce((s, it) => s + Number(it.amount || 0), 0);
+    userSettings.baseCash = total;
+    if ($("base-cash-sum")) $("base-cash-sum").textContent = `${total.toLocaleString()}원`;
+    if (!listEl) return;
+
+    if (!items.length) {
+      listEl.innerHTML = `<div style="font-size:12px; color:#9CA3AF; text-align:center; padding:8px 0;">등록된 기초 현금 항목이 없습니다.</div>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    items.forEach((it, idx) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid #F3F4F6; font-size:13px;";
+      row.innerHTML = `
+        <span><strong>${it.category}</strong></span>
+        <span style="display:flex; align-items:center; gap:8px;">
+          <span>${Number(it.amount).toLocaleString()}원</span>
+          <button type="button" class="btn-del-parent" style="padding:2px 6px;">삭제</button>
+        </span>`;
+      row.querySelector("button").addEventListener("click", async () => {
+        if (!confirm(`'${it.category}' 항목을 삭제할까요?`)) return;
+        userSettings.baseCashItems.splice(idx, 1);
+        userSettings.baseCash = userSettings.baseCashItems.reduce((s, x) => s + Number(x.amount || 0), 0);
+        await saveUserSettings();
+        renderAssetTab();
+      });
+      listEl.appendChild(row);
+    });
+  }
+
+  $("btn-add-base-cash").addEventListener("click", async () => {
+    const category = $("bc-category").value.trim();
+    const amount = Number($("bc-amount").value);
+    if (!category || isNaN(amount) || amount === 0) return alert("항목명과 금액을 입력해 주세요.");
+    if (!userSettings.baseCashItems) userSettings.baseCashItems = [];
+    userSettings.baseCashItems.push({ category, amount });
+    userSettings.baseCash = userSettings.baseCashItems.reduce((s, x) => s + Number(x.amount || 0), 0);
+    $("bc-category").value = "";
+    $("bc-amount").value = "";
+    await saveUserSettings();
+    renderAssetTab();
+  });
+
   // 자산 & 투자
-  $("btn-save-base-cash").addEventListener("click", async () => { userSettings.baseCash = Number($("asset-base-cash").value || 0); await saveUserSettings(); renderAssetTab(); alert("저장되었습니다."); });
   $("invest-form").addEventListener("submit", async (e) => {
     e.preventDefault(); if (!currentUser) return;
     await addDoc(collection(db, "investments"), { uid: currentUser.uid, name: $("inv-name").value.trim(), cost: Number($("inv-amount").value), returnRate: Number($("inv-rate").value), createdAt: Date.now() });
     $("inv-name").value = ""; $("inv-amount").value = ""; $("inv-rate").value = "";
   });
   function renderAssetTab() {
+    renderBaseCashList();
     const tIn = transactions.filter(t => t.type === "in").reduce((s, t) => s + Number(t.amount || 0), 0);
     const tOut = transactions.filter(t => t.type === "out").reduce((s, t) => s + Number(t.amount || 0), 0);
     const tPocket = pockets.reduce((s, pk) => s + calcPocketTotals(pk).totalSpentKRW, 0);
