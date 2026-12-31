@@ -132,6 +132,8 @@
     .progress-bar { height: 100%; background: #4F46E5; border-radius: 99px; }
     .progress-bar.over { background: #DC2626; }
     .pocket-stats { display: flex; justify-content: space-between; font-size: 12px; color: #374151; }
+    .pocket-sub-box { background: #F9FAFB; border-radius: 10px; padding: 8px 10px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #4B5563; }
+    .pocket-sub-line { display: flex; justify-content: space-between; }
     .country-list { max-height: 120px; overflow-y: auto; border: 1px solid #E5E7EB; border-radius: 10px; margin-top: 4px; margin-bottom: 8px; }
     .country-item { padding: 8px 10px; font-size: 12.5px; cursor: pointer; border-bottom: 1px solid #F3F4F6; display: flex; justify-content: space-between; }
     .country-item.selected { background: #EEF2FF; color: #4F46E5; font-weight: 700; }
@@ -277,7 +279,7 @@
         </div>
       </section>
 
-      <!-- 포켓 -->
+      <!-- 포켓 (이중 통화 지원) -->
       <section id="tab-pocket" class="tab-page">
         <div id="pocket-list-view">
           <button type="button" class="btn-primary" id="btn-open-new-pocket" style="margin-bottom:14px;">+ 새로운 포켓 만들기</button>
@@ -292,14 +294,18 @@
             <div class="pocket-top"><span class="pocket-name" id="pd-name"></span><span class="pocket-badge" id="pd-country"></span></div>
             <div class="pocket-period" id="pd-period"></div>
             <div class="progress-bg"><div class="progress-bar" id="pd-bar" style="width:0%"></div></div>
-            <div class="pocket-stats" id="pd-stats-local"></div>
-            <div class="pocket-stats" id="pd-stats-krw" style="color:#6B7280; font-size:11px; margin-top:4px;"></div>
+            <div class="pocket-stats" id="pd-stats-total"></div>
+            <div class="pocket-sub-box" id="pd-sub-box"></div>
           </div>
           <div class="card">
             <div class="card-title">포켓 지출 기록</div>
             <form id="pocket-tx-form">
               <div class="form-row"><input type="date" id="ptx-date" required /><select id="ptx-category"></select></div>
-              <div class="form-row"><input type="text" id="ptx-memo" placeholder="항목 (예: 스테이크 먹음)" required /><input type="number" step="any" id="ptx-amount" placeholder="금액" required min="0.01" /></div>
+              <div class="form-group"><input type="text" id="ptx-memo" placeholder="항목 (예: 스테이크 먹음, 항공권)" required /></div>
+              <div class="form-row">
+                <select id="ptx-currency"></select>
+                <input type="number" step="any" id="ptx-amount" placeholder="금액" required min="0.01" />
+              </div>
               <div class="hint-text" id="ptx-rate-hint"></div>
               <button type="submit" class="btn-primary">기록 추가하기</button>
             </form>
@@ -408,7 +414,13 @@
       <div class="cal-grid" id="rcal-body"></div>
       <div class="hint-text" id="np-period-preview">달력에서 시작일과 종료일을 순서대로 눌러주세요.</div>
     </div>
-    <div class="form-row"><input type="number" step="any" id="np-budget" placeholder="예산 (선택 통화 기준)" /><input type="number" step="any" id="np-rate" placeholder="1단위당 한화 (비우면 자동)" /></div>
+    <div class="form-row">
+      <input type="number" step="any" id="np-budget" placeholder="현지 통화 예산" />
+      <input type="number" step="any" id="np-budget-krw" placeholder="한화 예산 (원, 선택)" />
+    </div>
+    <div class="form-group">
+      <input type="number" step="any" id="np-rate" placeholder="1단위당 한화 환율 (비우면 자동)" />
+    </div>
     <div class="hint-text" id="np-rate-hint">해외 통화 선택 시 환율을 비워두면 실시간 기준 환율을 자동으로 불러옵니다.</div>
     <button type="button" class="btn-primary" id="btn-create-pocket">포켓 만들기</button>
   </div>
@@ -418,7 +430,8 @@
   <div class="modal-box">
     <div class="card-title"><span>포켓 기록 수정</span><button type="button" class="btn-sm" id="btn-close-ptx-modal">닫기</button></div>
     <div class="form-row"><input type="date" id="ep-date" /><select id="ep-category"></select></div>
-    <div class="form-row"><input type="text" id="ep-memo" /><input type="number" step="any" id="ep-amount" min="0.01" /></div>
+    <div class="form-group"><input type="text" id="ep-memo" /></div>
+    <div class="form-row"><select id="ep-currency"></select><input type="number" step="any" id="ep-amount" min="0.01" /></div>
     <div class="modal-actions"><button type="button" class="btn-danger" id="btn-delete-ptx">삭제</button><button type="button" class="btn-primary" id="btn-save-ptx">저장</button></div>
   </div>
 </div>
@@ -831,7 +844,23 @@
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `가계부_백업_${todayStr.replaceAll("-", "")}.csv`; a.click(); URL.revokeObjectURL(url);
   });
 
-  // 포켓
+  // 포켓 (이중 통화 계산 헬퍼)
+  function calcPocketTotals(pk) {
+    const rate = pk.currency === "KRW" ? 1 : Number(pk.rateToKRW || 1);
+    const items = pk.items || [];
+    let spentLocal = 0, spentKRW = 0;
+    items.forEach(it => {
+      const itCur = it.currency || pk.currency;
+      if (itCur === "KRW") spentKRW += Number(it.amountLocal || 0);
+      else spentLocal += Number(it.amountLocal || 0);
+    });
+    const budgetLocal = Number(pk.budgetLocal || 0);
+    const budgetKRW = Number(pk.budgetKRW || 0);
+    const totalSpentKRW = pk.currency === "KRW" ? spentKRW : (Math.round(spentLocal * rate) + spentKRW);
+    const totalBudgetKRW = pk.currency === "KRW" ? budgetLocal : (Math.round(budgetLocal * rate) + budgetKRW);
+    return { rate, spentLocal, spentKRW, budgetLocal, budgetKRW, totalSpentKRW, totalBudgetKRW };
+  }
+
   function renderPocketCatOptions(selectId = "ptx-category", selected = "") {
     const el = $(selectId); if (!el) return;
     const list = [...userSettings.pocketCategories]; if (selected && !list.includes(selected)) list.push(selected);
@@ -847,8 +876,21 @@
     });
   }
   function syncPocketRate() {
-    if (selectedCountry.currency === "KRW") { $("np-rate").classList.add("hidden"); $("np-rate").value = "1"; $("np-rate-hint").textContent = "대한민국(KRW)은 한화 기준으로 바로 계산됩니다."; }
-    else { $("np-rate").classList.remove("hidden"); $("np-rate").value = ""; $("np-rate").placeholder = `1 ${selectedCountry.currency}당 한화 (비우면 자동)`; $("np-rate-hint").textContent = `환율을 비워두면 실시간 ${selectedCountry.currency}→KRW 환율을 자동으로 불러옵니다.`; }
+    if (selectedCountry.currency === "KRW") {
+      $("np-budget").placeholder = "한화 예산 (원)";
+      $("np-budget-krw").classList.add("hidden");
+      $("np-budget-krw").value = "";
+      $("np-rate").classList.add("hidden");
+      $("np-rate").value = "1";
+      $("np-rate-hint").textContent = "대한민국(KRW)은 한화 기준으로 바로 계산됩니다.";
+    } else {
+      $("np-budget").placeholder = `현지 예산 (${selectedCountry.symbol})`;
+      $("np-budget-krw").classList.remove("hidden");
+      $("np-rate").classList.remove("hidden");
+      $("np-rate").value = "";
+      $("np-rate").placeholder = `1 ${selectedCountry.currency}당 한화 환율 (비우면 자동)`;
+      $("np-rate-hint").textContent = `현지 통화와 한화 예산을 각각 설정할 수 있습니다. 환율을 비워두면 실시간 ${selectedCountry.currency}→KRW 환율을 자동으로 불러옵니다.`;
+    }
   }
   $("np-country-search").addEventListener("input", e => renderCountryList(e.target.value));
   function renderRangeCal() {
@@ -874,15 +916,19 @@
   $("rcal-next").addEventListener("click", () => { rcalMonth++; if (rcalMonth > 11) { rcalMonth = 0; rcalYear++; } renderRangeCal(); });
   $("btn-open-new-pocket").addEventListener("click", () => {
     selectedCountry = COUNTRIES[0]; rangeStart = todayStr; rangeEnd = todayStr;
-    $("np-name").value = ""; $("np-budget").value = ""; $("np-country-search").value = "";
+    $("np-name").value = ""; $("np-budget").value = ""; $("np-budget-krw").value = ""; $("np-country-search").value = "";
     $("np-period-preview").textContent = `선택 기간: ${rangeStart.replaceAll("-", ".")} ~ ${rangeEnd.replaceAll("-", ".")}`;
     renderCountryList(); syncPocketRate(); renderRangeCal(); $("pocket-modal").classList.add("open");
   });
   $("btn-close-pocket-modal").addEventListener("click", () => $("pocket-modal").classList.remove("open"));
   $("btn-create-pocket").addEventListener("click", async () => {
     if (!currentUser) return;
-    const name = $("np-name").value.trim(), budget = Number($("np-budget").value);
-    if (!name || !rangeStart || !rangeEnd || !budget || budget <= 0) return alert("이름, 기간, 예산을 모두 입력해 주세요.");
+    const name = $("np-name").value.trim();
+    const budgetLocal = Number($("np-budget").value || 0);
+    const budgetKRW = selectedCountry.currency === "KRW" ? 0 : Number($("np-budget-krw").value || 0);
+    if (!name || !rangeStart || !rangeEnd || (budgetLocal <= 0 && budgetKRW <= 0)) {
+      return alert("이름, 기간과 함께 최소 하나 이상의 예산을 입력해 주세요.");
+    }
     let rate = 1;
     if (selectedCountry.currency !== "KRW") {
       const m = Number($("np-rate").value);
@@ -892,7 +938,10 @@
         if (!rate || isNaN(rate)) return alert("자동 환율 조회에 실패했습니다. 환율을 직접 입력해 주세요.");
       }
     }
-    await addDoc(collection(db, "pockets"), { uid: currentUser.uid, name, country: selectedCountry.name, currency: selectedCountry.currency, symbol: selectedCountry.symbol, startDate: rangeStart, endDate: rangeEnd, budgetLocal: budget, rateToKRW: rate, items: [], createdAt: Date.now() });
+    await addDoc(collection(db, "pockets"), {
+      uid: currentUser.uid, name, country: selectedCountry.name, currency: selectedCountry.currency, symbol: selectedCountry.symbol,
+      startDate: rangeStart, endDate: rangeEnd, budgetLocal, budgetKRW, rateToKRW: rate, items: [], createdAt: Date.now()
+    });
     $("pocket-modal").classList.remove("open");
   });
 
@@ -906,29 +955,76 @@
     const c = $("pocket-list-container"); c.innerHTML = "";
     if (!pockets.length) { c.innerHTML = `<div class="empty-msg">아직 만든 포켓이 없습니다.</div>`; return; }
     pockets.forEach(pk => {
-      const spent = (pk.items || []).reduce((s, x) => s + Number(x.amountLocal || 0), 0);
-      const pct = pk.budgetLocal > 0 ? Math.min(100, Math.round((spent / pk.budgetLocal) * 100)) : 0;
+      const t = calcPocketTotals(pk);
+      const pct = t.totalBudgetKRW > 0 ? Math.min(100, Math.round((t.totalSpentKRW / t.totalBudgetKRW) * 100)) : 0;
       const card = document.createElement("div"); card.className = "pocket-card";
-      card.innerHTML = `<div class="pocket-top"><span class="pocket-name">${pk.name}</span><span class="pocket-badge">${pk.country} · ${pk.currency}</span></div><div class="pocket-period">${pk.startDate.replaceAll("-", ".")} ~ ${pk.endDate.replaceAll("-", ".")}</div><div class="progress-bg"><div class="progress-bar ${spent > pk.budgetLocal ? "over" : ""}" style="width:${pct}%"></div></div><div class="pocket-stats"><span>지출 ${spent.toLocaleString()} ${pk.symbol}</span><span>예산 ${Number(pk.budgetLocal).toLocaleString()} ${pk.symbol} (${pct}%)</span></div>`;
+      card.innerHTML = `
+        <div class="pocket-top"><span class="pocket-name">${pk.name}</span><span class="pocket-badge">${pk.country} · ${pk.currency}${pk.currency !== "KRW" ? " + KRW" : ""}</span></div>
+        <div class="pocket-period">${pk.startDate.replaceAll("-", ".")} ~ ${pk.endDate.replaceAll("-", ".")}</div>
+        <div class="progress-bg"><div class="progress-bar ${t.totalSpentKRW > t.totalBudgetKRW ? "over" : ""}" style="width:${pct}%"></div></div>
+        <div class="pocket-stats"><span>총 지출 약 ${t.totalSpentKRW.toLocaleString()}원</span><span>총 예산 약 ${t.totalBudgetKRW.toLocaleString()}원 (${pct}%)</span></div>
+      `;
       card.addEventListener("click", () => { activePocketId = pk.id; renderPocketTab(); });
       c.appendChild(card);
     });
   }
+
   function renderPocketDetail(pk) {
-    $("pd-name").textContent = pk.name; $("pd-country").textContent = `${pk.country} · ${pk.currency}`; $("pd-period").textContent = `${pk.startDate.replaceAll("-", ".")} ~ ${pk.endDate.replaceAll("-", ".")}`;
-    const items = pk.items || [], spent = items.reduce((s, x) => s + Number(x.amountLocal || 0), 0), remain = Number(pk.budgetLocal) - spent;
-    const pct = pk.budgetLocal > 0 ? Math.round((spent / pk.budgetLocal) * 100) : 0;
-    $("pd-bar").style.width = `${Math.min(100, Math.max(0, pct))}%`; $("pd-bar").className = `progress-bar ${remain < 0 ? "over" : ""}`;
-    $("pd-stats-local").innerHTML = `<span>지출 ${spent.toLocaleString()} ${pk.symbol}</span><span>남음 ${remain.toLocaleString()} ${pk.symbol} (${pct}%)</span>`;
-    $("pd-stats-krw").textContent = pk.currency === "KRW" ? `예산: ${Number(pk.budgetLocal).toLocaleString()}원` : `1 ${pk.currency} ≈ ${Number(pk.rateToKRW).toLocaleString(undefined, { maximumFractionDigits: 2 })}원 · 한화 지출 약 ${Math.round(spent * pk.rateToKRW).toLocaleString()}원`;
+    $("pd-name").textContent = pk.name;
+    $("pd-country").textContent = `${pk.country} · ${pk.currency}${pk.currency !== "KRW" ? " + KRW" : ""}`;
+    $("pd-period").textContent = `${pk.startDate.replaceAll("-", ".")} ~ ${pk.endDate.replaceAll("-", ".")}`;
+
+    const t = calcPocketTotals(pk);
+    const pct = t.totalBudgetKRW > 0 ? Math.round((t.totalSpentKRW / t.totalBudgetKRW) * 100) : 0;
+    const remainTotal = t.totalBudgetKRW - t.totalSpentKRW;
+    $("pd-bar").style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    $("pd-bar").className = `progress-bar ${remainTotal < 0 ? "over" : ""}`;
+    $("pd-stats-total").innerHTML = `<span>총 지출 약 ${t.totalSpentKRW.toLocaleString()}원</span><span>남음 약 ${remainTotal.toLocaleString()}원 (${pct}%)</span>`;
+
+    const subBox = $("pd-sub-box");
+    if (pk.currency === "KRW") {
+      subBox.innerHTML = `<div class="pocket-sub-line"><span>한화(KRW)</span><span>${t.spentKRW.toLocaleString()}원 / ${t.budgetLocal.toLocaleString()}원</span></div>`;
+    } else {
+      subBox.innerHTML = `
+        <div class="pocket-sub-line"><span>현지(${pk.currency})</span><strong>${t.spentLocal.toLocaleString()} ${pk.symbol} / ${t.budgetLocal.toLocaleString()} ${pk.symbol}</strong></div>
+        <div class="pocket-sub-line"><span>한화(KRW)</span><strong>${t.spentKRW.toLocaleString()}원 / ${t.budgetKRW.toLocaleString()}원</strong></div>
+        <div style="font-size:10.5px;color:#6B7280;margin-top:2px;">기준 환율: 1 ${pk.currency} ≈ ${t.rate.toLocaleString(undefined, { maximumFractionDigits: 2 })}원</div>
+      `;
+    }
+
+    const curSel = $("ptx-currency");
+    if (pk.currency === "KRW") {
+      curSel.innerHTML = `<option value="KRW">한화 (원)</option>`;
+      $("ptx-rate-hint").textContent = "";
+    } else {
+      curSel.innerHTML = `<option value="${pk.currency}">${pk.currency} (${pk.symbol})</option><option value="KRW">한화 (원)</option>`;
+      $("ptx-rate-hint").textContent = `${pk.currency}와 한화(KRW) 중 결제한 통화를 선택해서 기록하세요.`;
+    }
+
     renderPocketCatOptions("ptx-category");
-    const el = $("pocket-tx-list");
+    const items = pk.items || [], el = $("pocket-tx-list");
     if (!items.length) { el.innerHTML = `<div class="empty-msg">아직 기록된 지출이 없습니다.</div>`; return; }
     el.innerHTML = "";
     items.forEach((it, idx) => {
+      const itCur = it.currency || pk.currency;
+      const isKRW = itCur === "KRW";
+      const sym = isKRW ? "원" : pk.symbol;
+      const krwEq = isKRW ? Number(it.amountLocal) : Math.round(Number(it.amountLocal) * t.rate);
       const row = document.createElement("div"); row.className = "tx-item";
-      row.innerHTML = `<div class="tx-left"><span class="tx-title">${it.memo}</span><span class="tx-meta">${it.date.replaceAll("-", ".")} · ${displayPocketCat(it.category)}</span></div><div class="tx-right text-out">${Number(it.amountLocal).toLocaleString()} ${pk.symbol}</div>`;
-      row.addEventListener("click", () => { editPtxIdx = idx; $("ep-date").value = it.date; $("ep-memo").value = it.memo; $("ep-amount").value = it.amountLocal; renderPocketCatOptions("ep-category", it.category); $("ptx-edit-modal").classList.add("open"); });
+      row.innerHTML = `
+        <div class="tx-left"><span class="tx-title">${it.memo}</span><span class="tx-meta">${it.date.replaceAll("-", ".")} · ${displayPocketCat(it.category)} · ${itCur}</span></div>
+        <div class="tx-right text-out">${Number(it.amountLocal).toLocaleString()} ${sym}${!isKRW ? `<div style="font-size:10px;color:#6B7280;font-weight:400;">≈ ${krwEq.toLocaleString()}원</div>` : ""}</div>
+      `;
+      row.addEventListener("click", () => {
+        editPtxIdx = idx;
+        $("ep-date").value = it.date; $("ep-memo").value = it.memo; $("ep-amount").value = it.amountLocal;
+        $("ep-currency").innerHTML = pk.currency === "KRW"
+          ? `<option value="KRW">한화 (원)</option>`
+          : `<option value="${pk.currency}">${pk.currency} (${pk.symbol})</option><option value="KRW">한화 (원)</option>`;
+        $("ep-currency").value = itCur;
+        renderPocketCatOptions("ep-category", it.category);
+        $("ptx-edit-modal").classList.add("open");
+      });
       el.appendChild(row);
     });
   }
@@ -936,18 +1032,30 @@
   $("btn-delete-pocket").addEventListener("click", async () => { if (!activePocketId || !confirm("이 포켓을 삭제할까요?")) return; await deleteDoc(doc(db, "pockets", activePocketId)); activePocketId = null; });
   $("pocket-tx-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const pk = pockets.find(p => p.id === activePocketId); if (!pk) return;
-    const next = [...(pk.items || []), { date: $("ptx-date").value, category: $("ptx-category").value, memo: $("ptx-memo").value.trim(), amountLocal: Number($("ptx-amount").value) }].sort((a, b) => b.date.localeCompare(a.date));
-    await updateDoc(doc(db, "pockets", pk.id), { items: next }); $("ptx-memo").value = ""; $("ptx-amount").value = "";
+    const next = [...(pk.items || []), {
+      date: $("ptx-date").value, category: $("ptx-category").value, memo: $("ptx-memo").value.trim(),
+      currency: $("ptx-currency").value, amountLocal: Number($("ptx-amount").value)
+    }].sort((a, b) => b.date.localeCompare(a.date));
+    await updateDoc(doc(db, "pockets", pk.id), { items: next });
+    $("ptx-memo").value = ""; $("ptx-amount").value = "";
   });
   $("btn-close-ptx-modal").addEventListener("click", () => $("ptx-edit-modal").classList.remove("open"));
   $("btn-save-ptx").addEventListener("click", async () => {
     const pk = pockets.find(p => p.id === activePocketId); if (!pk || editPtxIdx === null) return;
-    const next = [...(pk.items || [])]; next[editPtxIdx] = { date: $("ep-date").value, category: $("ep-category").value, memo: $("ep-memo").value.trim(), amountLocal: Number($("ep-amount").value) };
-    next.sort((a, b) => b.date.localeCompare(a.date)); await updateDoc(doc(db, "pockets", pk.id), { items: next }); $("ptx-edit-modal").classList.remove("open");
+    const next = [...(pk.items || [])];
+    next[editPtxIdx] = {
+      date: $("ep-date").value, category: $("ep-category").value, memo: $("ep-memo").value.trim(),
+      currency: $("ep-currency").value, amountLocal: Number($("ep-amount").value)
+    };
+    next.sort((a, b) => b.date.localeCompare(a.date));
+    await updateDoc(doc(db, "pockets", pk.id), { items: next });
+    $("ptx-edit-modal").classList.remove("open");
   });
   $("btn-delete-ptx").addEventListener("click", async () => {
     const pk = pockets.find(p => p.id === activePocketId); if (!pk || editPtxIdx === null || !confirm("이 기록을 삭제할까요?")) return;
-    const next = [...(pk.items || [])]; next.splice(editPtxIdx, 1); await updateDoc(doc(db, "pockets", pk.id), { items: next }); $("ptx-edit-modal").classList.remove("open");
+    const next = [...(pk.items || [])]; next.splice(editPtxIdx, 1);
+    await updateDoc(doc(db, "pockets", pk.id), { items: next });
+    $("ptx-edit-modal").classList.remove("open");
   });
 
   // 자산 & 투자
@@ -960,7 +1068,7 @@
   function renderAssetTab() {
     const tIn = transactions.filter(t => t.type === "in").reduce((s, t) => s + Number(t.amount || 0), 0);
     const tOut = transactions.filter(t => t.type === "out").reduce((s, t) => s + Number(t.amount || 0), 0);
-    const tPocket = pockets.reduce((s, pk) => s + Math.round((pk.items || []).reduce((ps, it) => ps + Number(it.amountLocal || 0), 0) * Number(pk.rateToKRW || 1)), 0);
+    const tPocket = pockets.reduce((s, pk) => s + calcPocketTotals(pk).totalSpentKRW, 0);
     const cash = Number(userSettings.baseCash || 0) + (tIn - tOut) - tPocket;
 
     let sumCost = 0, sumProfit = 0;
